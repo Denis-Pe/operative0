@@ -29,8 +29,7 @@ typedef struct {
 
 typedef struct {
     enum TokenType type;
-    size_t src_idx;
-    size_t len;
+    SourceSpan span;
 
     union {
         char as_quote;

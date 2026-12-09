@@ -66,8 +66,8 @@ TokensResult tokenize(const StringView src) {
 
             tok = (Token) {0};
             tok.type = TOKEN_BRACKET;
-            tok.src_idx = i;
-            tok.len = 1;
+            tok.span.idx = i;
+            tok.span.len = 1;
             tok.as_bracket.bracket = '[';
             tok.as_bracket.depth = ++depth;
             tokens_push(&tokens, &tok);
@@ -85,8 +85,8 @@ TokensResult tokenize(const StringView src) {
 
             tok = (Token) {0};
             tok.type = TOKEN_BRACKET;
-            tok.src_idx = i;
-            tok.len = 1;
+            tok.span.idx = i;
+            tok.span.len = 1;
             tok.as_bracket.bracket = ']';
             tok.as_bracket.depth = depth--;
             tokens_push(&tokens, &tok);
@@ -117,8 +117,8 @@ TokensResult tokenize(const StringView src) {
             emit_token(&tokens, &tok, &has_token);
 
             tok.type = TOKEN_QUOTE;
-            tok.src_idx = i;
-            tok.len = 1;
+            tok.span.idx = i;
+            tok.span.len = 1;
             tok.as_quote = '\'';
             tokens_push(&tokens, &tok);
         } else if (c_iswhitespace(c)) {
@@ -127,13 +127,13 @@ TokensResult tokenize(const StringView src) {
 
                 tok = (Token) {0};
                 tok.type = TOKEN_WHITESPACE;
-                tok.src_idx = i;
+                tok.span.idx = i;
                 slice_begin = i;
                 has_token = true;
             }
 
             tok.as_whitespace = strv_slice(src, slice_begin, i + 1 - slice_begin);
-            tok.len++;
+            tok.span.len++;
         } else if (c_isdigit(c)) {
             if (has_token && tok.type == TOKEN_WORD
                 && (strv_cmpcstr(tok.as_word, "-") == 0 || strv_cmpcstr(tok.as_word, "-.") == 0
@@ -143,28 +143,28 @@ TokensResult tokenize(const StringView src) {
             } else if (!has_token || tok.type != TOKEN_NUMBER) {
                 emit_token(&tokens, &tok, &has_token);
                 tok.type = TOKEN_NUMBER;
-                tok.src_idx = i;
-                tok.len = 0;
+                tok.span.idx = i;
+                tok.span.len = 0;
                 slice_begin = i;
                 has_token = true;
             }
             tok.as_number = strv_slice(src, slice_begin, i + 1 - slice_begin);
-            tok.len++;
+            tok.span.len++;
         } else if (c == '.' && has_token && tok.type == TOKEN_NUMBER && !strv_contains(tok.as_number, '.')) {
             tok.as_number = strv_slice(src, slice_begin, i + 1 - slice_begin);
-            tok.len++;
+            tok.span.len++;
         } else if (has_token && tok.type == TOKEN_WORD && is_valid_word_tok_rest(c)) {
             tok.as_word = strv_slice(src, slice_begin, i + 1 - slice_begin);
-            tok.len++;
+            tok.span.len++;
         } else if (is_valid_word_tok_first(c)) {
             emit_token(&tokens, &tok, &has_token);
 
             tok = (Token) {0};
             tok.type = TOKEN_WORD;
-            tok.src_idx = i;
+            tok.span.idx = i;
             slice_begin = i;
             tok.as_word = strv_slice(src, slice_begin, i + 1 - slice_begin);
-            tok.len = 1;
+            tok.span.len = 1;
             has_token = true;
         } else {
             StringVChain chain = strvc_newempty();
@@ -251,7 +251,7 @@ overflow:
     strvc_push(&chain, strv_fromcstr(" is too large to fit in a long long."));
     return (ValueResult) {
         .isok = false,
-        .err = (Error) {.location = (ErrorLocation) {.source = source, .src_idx = token.src_idx, .len = token.len},
+        .err = (Error) {.location = (ErrorLocation) {.source = source, .src_idx = token.span.idx, .len = token.span.len},
                         .message = chain}};
 }
 
