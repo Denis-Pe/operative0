@@ -23,7 +23,7 @@ typedef struct {
 } EvalResult;
 
 Value identity(Call curr) {
-    return curr.args.elements[0];
+    return curr.args.values[0];
 }
 
 Value frozen(const Value form) {
@@ -106,11 +106,11 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
             if (f && ((c = cstack_peek(&f->cstack)))) {
                 // worth noting: I think even if functions have an empty call stack, and even if there are several of
                 // them nested, `value` is propagated up the chain of frames. Needs thorough testing
-                c->args.elements[c->args_taken++] = value;
+                c->args.values[c->args_taken++] = value;
             }
             continue;
         }
-        result = eval_form(tree.elements[i], fstack, f);
+        result = eval_form(tree.values[i], fstack, f);
         if (result.type == EVAL_ERR) {
             free_runtime(fstack, free_root_bindings);
             return result;
@@ -130,7 +130,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
             default:
                 if (c) {
                     // if args_taken was already there, the call would've been executed below in the previous iteration
-                    c->args.elements[c->args_taken++] = value;
+                    c->args.values[c->args_taken++] = value;
                 }
                 break;
         }
@@ -140,10 +140,10 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
             switch (op.type) {
                 case OP_BUILTIN:
                     value = op.as_builtin(*c);
-                    free(c->args.elements);
+                    free(c->args.values);
                     cstack_pop(cstack);
                     c = cstack_peek(cstack);
-                    if (c) c->args.elements[c->args_taken++] = value;
+                    if (c) c->args.values[c->args_taken++] = value;
                     break;
                 case OP_FUNCTION:
                     new_frame =
@@ -154,7 +154,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
                                       so a function defined in a frame would have its parent set to the active frame */
                                  .walk_idx = 0};
                     fstack_push(&fstack, &new_frame);
-                    free(c->args.elements);
+                    free(c->args.values);
                     cstack_pop(cstack);
                     c = cstack_peek(cstack);
                     break;

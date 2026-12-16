@@ -1,7 +1,3 @@
-//
-// Created by denis on 9/7/26.
-//
-
 #ifndef OPERATIVE_VALUE_H
 #define OPERATIVE_VALUE_H
 #include "error.h"
@@ -17,7 +13,8 @@ typedef struct {
 } SourceSpan;
 
 typedef struct {
-    Value *elements;
+    Value *values;
+    SourceSpan *spans;
     size_t len;
 } Block;
 
@@ -83,6 +80,8 @@ typedef struct {
 void fprintval(FILE *, Value v);
 
 void printval(Value v);
+
+void free_span(SourceSpan s);
 
 void free_value(Value v);
 

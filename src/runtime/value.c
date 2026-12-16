@@ -10,20 +10,14 @@
 #include "error.h"
 
 Block alloc_block(const size_t size) {
-    const size_t allocation_size = size ? sizeof(Value) * size : 1;
-    Value *ptr = malloc(allocation_size);
-    if (ptr == NULL) {
+    const size_t values_size = size ? sizeof(Value) * size : 1;
+    const size_t spans_size = size ? sizeof(SourceSpan) * size : 1;
+    Value *values = malloc(values_size);
+    SourceSpan *spans = malloc(spans_size);
+    if (values == NULL) {
         panic_errno();
     }
-    return (Block) {ptr, size};
-}
-
-Block alloc_block_clean(const size_t size) {
-    const Block b = alloc_block(size);
-    for (size_t i = 0; i < size; i++) {
-        b.elements[i] = (Value) {.type = TYPE_NIL};
-    }
-    return b;
+    return (Block) {values, spans, size};
 }
 
 void fprintval(FILE *stream, const Value v) {
@@ -44,11 +38,11 @@ void fprintval(FILE *stream, const Value v) {
         case TYPE_BLOCK:
             fprintf(stream, "[");
             if (v.as_block.len) {
-                fprintval(stream, v.as_block.elements[0]);
+                fprintval(stream, v.as_block.values[0]);
             }
             for (size_t i = 1; i < v.as_block.len; i++) {
                 fprintf(stream, " ");
-                fprintval(stream, v.as_block.elements[i]);
+                fprintval(stream, v.as_block.values[i]);
             }
             fprintf(stream, "]");
             break;
@@ -58,7 +52,7 @@ void fprintval(FILE *stream, const Value v) {
                     fprintf(stream, "(BUILTIN @ %p)", (void *) (uintptr_t) v.as_op.as_builtin);
                     break;
                 case OP_FUNCTION:
-                    fprintf(stream, "(FUN BLOCK @ %p with length %zu)", (void *) v.as_op.as_function.elements,
+                    fprintf(stream, "(FUN BLOCK @ %p with length %zu)", (void *) v.as_op.as_function.values,
                             v.as_op.as_function.len);
                     break;
                 default:
@@ -80,9 +74,14 @@ void free_value(Value v) {
     }
 }
 
+void free_span(const SourceSpan s) {
+}
+
 void free_block(Block b) {
     for (size_t i = 0; i < b.len; i++) {
-        free_value(b.elements[i]);
+        free_value(b.values[i]);
+        free_span(b.spans[i]);
     }
-    free(b.elements);
+    free(b.values);
+    free(b.spans);
 }

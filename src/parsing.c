@@ -10,12 +10,22 @@ DEFINE_SEQ(Tokens, tokens, Token)
 DECLARE_SEQ(ValueScratch, vscratch, Value)
 DEFINE_SEQ(ValueScratch, vscratch, Value)
 
+DECLARE_SEQ(SpanScratch, sscratch, SourceSpan)
+DEFINE_SEQ(SpanScratch, sscratch, SourceSpan)
+
 DECLARE_SEQ(Sizes, sizes, size_t)
 DEFINE_SEQ(Sizes, sizes, size_t)
 
 void free_vscratch(ValueScratch scratch) {
     for (size_t i = 0; i < scratch.len; i++) {
         free_value(scratch.ptr[i]);
+    }
+    free(scratch.ptr);
+}
+
+void free_sscratch(SpanScratch scratch) {
+    for (size_t i = 0; i < scratch.len; i++) {
+        free_span(scratch.ptr[i]);
     }
     free(scratch.ptr);
 }
@@ -251,11 +261,13 @@ overflow:
     strvc_push(&chain, strv_fromcstr(" is too large to fit in a long long."));
     return (ValueResult) {
         .isok = false,
-        .err = (Error) {.location = (ErrorLocation) {.source = source, .src_idx = token.span.idx, .len = token.span.len},
-                        .message = chain}};
+        .err =
+            (Error) {.location = (ErrorLocation) {.source = source, .src_idx = token.span.idx, .len = token.span.len},
+                     .message = chain}};
 }
 
-void vscratch_pushblock(ValueScratch *vs, Sizes *sizes, const size_t current_depth) {
+void vscratch_pushblock(ValueScratch *vs, SpanScratch *ss, Sizes *sizes, const size_t current_depth,
+                        const size_t starti, const size_t endi) {
     Block b;
     Value vb;
     if (vs->len == 0) {
@@ -270,9 +282,13 @@ void vscratch_pushblock(ValueScratch *vs, Sizes *sizes, const size_t current_dep
     if (buflen) {
         b = alloc_block(buflen);
         vb = (Value) {TYPE_BLOCK, .as_block = b};
-        memcpy(b.elements, vs->ptr + i + 1, buflen * sizeof(Value));
+        memcpy(b.values, vs->ptr + i + 1, buflen * sizeof(Value));
+        memcpy(b.spans, ss->ptr + i + 1, buflen * sizeof(SourceSpan));
         vs->len -= buflen;
+        ss->len -= buflen;
         vscratch_push(vs, &vb);
+        SourceSpan span = {.idx = starti, .len = endi - starti};
+        sscratch_push(ss, &span);
         return;
     } else {
         goto push_empty;
@@ -285,11 +301,13 @@ push_empty:
 
 BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
     ValueScratch vs = alloc_vscratch();
+    SpanScratch ss = alloc_sscratch();
     Sizes sizes = alloc_sizes();
     Token tok;
     Value val;
     ValueResult vr;
     size_t depth = 0;
+    size_t starti, endi;
     bool is_quoted = false;
     for (size_t i = 0; i < tokens.len; i++) {
         tok = tokens.ptr[i];
@@ -301,14 +319,17 @@ BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
                 val.type = is_quoted ? TYPE_LITWORD : TYPE_WORD;
                 val.as_word = tok.as_word;
                 vscratch_push(&vs, &val);
+                sscratch_push(&ss, &tok.span);
                 sizes_push(&sizes, &depth);
                 is_quoted = false;
                 break;
             case TOKEN_BRACKET:
                 if (tok.as_bracket.bracket == '[') {
+                    starti = tok.span.idx;
                     ++depth;
                 } else {
-                    vscratch_pushblock(&vs, &sizes, depth);
+                    endi = tok.span.idx;
+                    vscratch_pushblock(&vs, &ss, &sizes, depth, starti, endi);
                     --depth;
                 }
                 break;
@@ -316,10 +337,12 @@ BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
                 vr = parse_number(tok, source);
                 if (!vr.isok) {
                     free_vscratch(vs);
+                    free_sscratch(ss);
                     return (BlockResult) {.isok = false, .err = vr.err};
                 }
                 val = vr.res;
                 vscratch_push(&vs, &val);
+                sscratch_push(&ss, &tok.span);
                 sizes_push(&sizes, &depth);
                 break;
             case TOKEN_WHITESPACE:
@@ -327,7 +350,8 @@ BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
         }
     }
     Block b = alloc_block(vs.len);
-    memcpy(b.elements, vs.ptr, vs.len * sizeof(Value));
+    memcpy(b.values, vs.ptr, vs.len * sizeof(Value));
+    memcpy(b.spans, ss.ptr, ss.len * sizeof(SourceSpan));
     free(vs.ptr);
     free(sizes.ptr);
     return (BlockResult) {.isok = true, .res = b};
