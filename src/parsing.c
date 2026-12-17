@@ -176,6 +176,37 @@ TokensResult tokenize(const StringView src) {
             tok.as_word = strv_slice(src, slice_begin, i + 1 - slice_begin);
             tok.span.len = 1;
             has_token = true;
+        } else if (c == '"') {
+            emit_token(&tokens, &tok, &has_token);
+
+            // since strings need to slurp everything until a closing quote, tokenization breaks convention here
+            tok = (Token) {0};
+            tok.type = TOKEN_STRING;
+            slice_begin = ++i;
+            bool escaped = false;
+            while (true) {
+                if (i == src_len) {
+                    const StringView msg = strv_fromcstr("Buffer ends before string closure");
+                    const Error err = (Error) {.location = {0}, .message = strvc_fromstrv(msg)};
+                    free_tokens(tokens);
+                    return (TokensResult) {.isok = false, .err = err};
+                }
+                c = strv_char_at(src, i);
+                
+                if (escaped) {
+                    // whatever it is, doesn't matter, escaped characters are parsed later, like numbers
+                    escaped = false;
+                } else if (c == '"') {
+                    break;
+                } else if (c == '\\') {
+                    escaped = true;
+                }
+                i++;
+            }
+            tok.span.idx = slice_begin - 1;
+            tok.span.len = i + 2 - slice_begin;
+            tok.as_string = strv_slice(src, slice_begin, i - slice_begin);
+            has_token = true;
         } else {
             StringVChain chain = strvc_newempty();
             strvc_push(&chain, strv_fromcstr("Parsing error: Unexpected character found: "));

@@ -19,7 +19,8 @@ enum TokenType {
     TOKEN_WORD,
     TOKEN_BRACKET,
     TOKEN_WHITESPACE,
-    TOKEN_NUMBER
+    TOKEN_NUMBER,
+    TOKEN_STRING
 };
 
 typedef struct {
@@ -37,6 +38,8 @@ typedef struct {
         BracketToken as_bracket;
         StringView as_whitespace;
         StringView as_number;
+        /// Contains just the string's contents
+        StringView as_string;
     };
 } Token;
 
