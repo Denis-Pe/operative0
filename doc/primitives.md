@@ -7,7 +7,6 @@ These forms are part of the C core, could change as Operative evolves, the signa
 - `length block!`
 - `at block! int!`
 - `put block! int! _`
-- `block`
 - `push block! _`
 - `typeof`
 - `promote _`
