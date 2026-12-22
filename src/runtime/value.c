@@ -75,6 +75,7 @@ void free_value(Value v) {
 }
 
 void free_span(const SourceSpan s) {
+    (void) s;
 }
 
 void free_block(Block b) {

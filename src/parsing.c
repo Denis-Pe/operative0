@@ -31,6 +31,7 @@ void free_sscratch(SpanScratch scratch) {
 }
 
 void free_token(const Token token) {
+    (void) token;
 }
 
 void free_tokens(const Tokens tokens) {
