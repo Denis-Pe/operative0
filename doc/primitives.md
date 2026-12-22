@@ -22,7 +22,7 @@ These forms are part of the C core, could change as Operative evolves, the signa
 - `cref string! block!` - reference library object
 - `poke !ptr _`
 - `peek! !ptr`
-- `+`, `-`, `/`, `*`, `=`, `>`, `<`, `>=`, `<=` - all are binary and operate on numeric values
+- `+`, `-`, `/`, `*`, `=`, `>`, `<`, `>=`, `<=` - all are binary and operate on numeric values. Comparisons return 0 or 1
 
 # Builtin Variables
 
