@@ -140,6 +140,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
             switch (op.type) {
                 case OP_BUILTIN:
                     value = op.as_builtin(*c);
+                    result.as_val = value;
                     free(c->args.values);
                     cstack_pop(cstack);
                     c = cstack_peek(cstack);
