@@ -1,11 +1,12 @@
 #include "error.h"
 
 #include <errno.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <stdarg.h>
 #include <stdnoreturn.h>
+#include <string.h>
+
 #include "string/string.h"
 
 noreturn void panicf(const char *format, ...) {
