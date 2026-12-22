@@ -192,7 +192,7 @@ TokensResult tokenize(const StringView src) {
                     return (TokensResult) {.isok = false, .err = err};
                 }
                 c = strv_char_at(src, i);
-                
+
                 if (escaped) {
                     // whatever it is, doesn't matter, escaped characters are parsed later, like numbers
                     escaped = false;
@@ -297,29 +297,39 @@ overflow:
                      .message = chain}};
 }
 
+void fix_block_span(SpanScratch *ss, const size_t endi) {
+    for (size_t i = ss->len - 1; i != SIZE_MAX; i--) {
+        if (ss->ptr[i].len == 0) {
+            ss->ptr[i].len = endi + 1 - ss->ptr[i].idx;
+            return;
+        }
+    }
+    panicf("Fatal parsing bug: fix_block_span triggered with no valid block spans\n");
+}
+
 void vscratch_pushblock(ValueScratch *vs, SpanScratch *ss, Sizes *sizes, const size_t current_depth,
-                        const size_t starti, const size_t endi) {
+                        const size_t endi) {
     Block b;
     Value vb;
+    fix_block_span(ss, endi);
     if (vs->len == 0) {
         goto push_empty;
     }
     size_t i = sizes->len - 1;
     size_t buflen = 0;
-    while (sizes->ptr[i] == current_depth) {
+    while (buflen < sizes->len && sizes->ptr[i] == current_depth) {
         buflen++;
         i--;
     }
     if (buflen) {
         b = alloc_block(buflen);
         vb = (Value) {TYPE_BLOCK, .as_block = b};
-        memcpy(b.values, vs->ptr + i + 1, buflen * sizeof(Value));
-        memcpy(b.spans, ss->ptr + i + 1, buflen * sizeof(SourceSpan));
+        memcpy(b.values, vs->ptr + vs->len - buflen, buflen * sizeof(Value));
+        memcpy(b.spans, ss->ptr + ss->len - buflen, buflen * sizeof(SourceSpan));
         vs->len -= buflen;
         ss->len -= buflen;
+        sizes->len -= buflen;
         vscratch_push(vs, &vb);
-        SourceSpan span = {.idx = starti, .len = endi - starti};
-        sscratch_push(ss, &span);
         return;
     } else {
         goto push_empty;
@@ -338,7 +348,6 @@ BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
     Value val;
     ValueResult vr;
     size_t depth = 0;
-    size_t starti, endi;
     bool is_quoted = false;
     for (size_t i = 0; i < tokens.len; i++) {
         tok = tokens.ptr[i];
@@ -356,12 +365,13 @@ BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
                 break;
             case TOKEN_BRACKET:
                 if (tok.as_bracket.bracket == '[') {
-                    starti = tok.span.idx;
+                    const SourceSpan span = (SourceSpan) {tok.span.idx, 0};
+                    sscratch_push(&ss, &span);
                     ++depth;
                 } else {
-                    endi = tok.span.idx;
-                    vscratch_pushblock(&vs, &ss, &sizes, depth, starti, endi);
+                    vscratch_pushblock(&vs, &ss, &sizes, depth, tok.span.idx);
                     --depth;
+                    sizes_push(&sizes, &depth);
                 }
                 break;
             case TOKEN_NUMBER:
@@ -384,6 +394,7 @@ BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
     memcpy(b.values, vs.ptr, vs.len * sizeof(Value));
     memcpy(b.spans, ss.ptr, ss.len * sizeof(SourceSpan));
     free(vs.ptr);
+    free(ss.ptr);
     free(sizes.ptr);
     return (BlockResult) {.isok = true, .res = b};
 }
