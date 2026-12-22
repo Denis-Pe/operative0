@@ -49,3 +49,6 @@ uninstall:
 
 clean:
 	rm -rf $(BUILD_DIR) compile_commands.json
+
+debug: build
+	gdb -q --args ./$(DEBUG_DIR)/$(BIN) $(ARGS)
