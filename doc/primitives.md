@@ -18,7 +18,6 @@ These forms are part of the C core, could change as Operative evolves, the signa
 - `arity fun!`
 - `tagbody block!`
     - `goto lit-word!`
-- `if _ block! block!`
 - `cload string!` - load library
 - `cref string! block!` - reference library object
 - `poke !ptr _`
