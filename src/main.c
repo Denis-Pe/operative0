@@ -121,7 +121,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
                 op = value.as_op;
                 Call newc = (Call) {
                     op,
-                    alloc_block(op.expected_args),
+                    alloc_block_clean(op.expected_args),
                     0,
                 };
                 cstack_push(cstack, &newc);
@@ -140,8 +140,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
             switch (op.type) {
                 case OP_BUILTIN:
                     value = op.as_builtin(*c);
-                    result.as_val = value;
-                    free(c->args.values);
+                    free_block_shallow(c->args);
                     cstack_pop(cstack);
                     c = cstack_peek(cstack);
                     if (c) c->args.values[c->args_taken++] = value;
@@ -155,7 +154,10 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
                                       so a function defined in a frame would have its parent set to the active frame */
                                  .walk_idx = 0};
                     fstack_push(&fstack, &new_frame);
-                    free(c->args.values);
+                    f = &fstack.ptr[fstack.len - 2];
+                    cstack = &f->cstack;
+                    c = cstack_peek(cstack);
+                    free_block_shallow(c->args);
                     cstack_pop(cstack);
                     c = cstack_peek(cstack);
                     break;
@@ -168,6 +170,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
     }
 
     free(fstack.ptr);
+    result.as_val = value;
 
     return result;
 }
