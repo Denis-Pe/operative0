@@ -85,4 +85,6 @@ void free_span(SourceSpan s);
 
 void free_value(Value v);
 
+void free_block_shallow(Block b);
+
 #endif //OPERATIVE_VALUE_H

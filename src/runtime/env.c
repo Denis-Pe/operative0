@@ -51,7 +51,7 @@ void free_runtime(const FrameStack fstack, const bool including_root_bindings) {
         const Frame f = fstack.ptr[i];
         for (size_t j = 0; j < f.cstack.len; j++) {
             const Call c = f.cstack.ptr[j];
-            free(c.args.values);
+            free_block_shallow(c.args);
         }
         if (including_root_bindings || i > 0) free(f.bindings.ptr);
         free(f.cstack.ptr);

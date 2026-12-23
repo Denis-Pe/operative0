@@ -1,7 +1,3 @@
-//
-// Created by denis on 9/7/26.
-//
-
 #ifndef OPERATIVE_ENV_H
 #define OPERATIVE_ENV_H
 #include "runtime/value.h"

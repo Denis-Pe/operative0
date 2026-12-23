@@ -86,3 +86,8 @@ void free_block(Block b) {
     free(b.values);
     free(b.spans);
 }
+
+void free_block_shallow(Block b) {
+    free(b.values);
+    free(b.spans);
+}
