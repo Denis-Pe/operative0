@@ -196,22 +196,25 @@ int execute_file(const char *path) {
     const TokensResult tokensres = tokenize(src);
     if (!tokensres.isok) {
         report_err(tokensres.err);
+        free_str(file_content);
         return EXIT_FAILURE;
     }
     const Tokens tokens = tokensres.res;
     const BlockResult rootres = parse_tokens((TokensSlice) {tokens.ptr, tokens.len}, src);
     if (!rootres.isok) {
-        free_tokens(tokens);
         report_err(rootres.err);
+        free_tokens(tokens);
+        free_str(file_content);
         return EXIT_FAILURE;
     }
     const Block root = rootres.res;
     const ScopeBindings builtins = default_builtins();
     const EvalResult r = eval_ast(root, builtins, true);
     if (r.type == EVAL_ERR) {
+        report_err(r.as_err);
         free_tokens(tokens);
         free_block(root);
-        report_err(r.as_err);
+        free_str(file_content);
         return EXIT_FAILURE;
     }
     const Value v = r.as_val;
