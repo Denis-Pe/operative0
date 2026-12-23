@@ -52,19 +52,16 @@ EvalResult eval_form(const Value form, const FrameStack fstack, Frame *frame) {
                 return (EvalResult) {.type = EVAL_ERR, .as_err = (Error) {.location = {0}, .message = chain}};
             }
             break;
+        case TYPE_STRING: // self-evaluating forms
         case TYPE_DOUBLE:
-            result.type = TYPE_DOUBLE;
-            result.as_double = form.as_double;
-            break;
         case TYPE_INT:
-            result.type = TYPE_INT;
-            result.as_integer = form.as_integer;
+        case TYPE_NIL:
+        case TYPE_OP:
+            result = form;
             break;
         case TYPE_BLOCK:
             result = frozen(form);
             break;
-        default:
-            exhaustive_switch();
     }
 
     return (EvalResult) {.type = EVAL_VAL, .as_val = result};

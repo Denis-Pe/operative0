@@ -44,13 +44,14 @@ typedef struct {
 } Operative;
 
 enum ValueType {
+    TYPE_NIL = 0,
     TYPE_BLOCK,
     TYPE_WORD,
     TYPE_LITWORD,
+    TYPE_STRING,
     TYPE_INT,
     TYPE_DOUBLE,
     TYPE_OP,
-    TYPE_NIL
 };
 
 struct Value {
@@ -58,6 +59,7 @@ struct Value {
 
     union {
         Word as_word;
+        String *as_string;
         long long as_integer;
         double as_double;
         Block as_block;

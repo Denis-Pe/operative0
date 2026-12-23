@@ -14,7 +14,17 @@ Block alloc_block(const size_t size) {
     const size_t spans_size = size ? sizeof(SourceSpan) * size : 1;
     Value *values = malloc(values_size);
     SourceSpan *spans = malloc(spans_size);
-    if (values == NULL) {
+    if (values == NULL || spans == NULL) {
+        panic_errno();
+    }
+    return (Block) {values, spans, size};
+}
+
+Block alloc_block_clean(const size_t size) {
+    const size_t real_size = size ? size : 1;
+    Value *values = calloc(real_size, sizeof(Value));
+    SourceSpan *spans = calloc(real_size, sizeof(SourceSpan));
+    if (values == NULL || spans == NULL) {
         panic_errno();
     }
     return (Block) {values, spans, size};
@@ -22,12 +32,25 @@ Block alloc_block(const size_t size) {
 
 void fprintval(FILE *stream, const Value v) {
     switch (v.type) {
+        case TYPE_NIL:
+            fprintf(stream, "NIL");
+            break;
         case TYPE_LITWORD:
             fprintf(stream, "'");
             fprintstrv(stream, v.as_word);
             break;
         case TYPE_WORD:
             fprintstrv(stream, v.as_word);
+            break;
+        case TYPE_STRING:
+            fprintf(stream, "\"");
+            for (size_t i = 0; i < str_len(v.as_string); i++) {
+                const uint32_t raw = str_char_at(v.as_string, i);
+                const OptCodepoint maybe_esc = value_escape(raw);
+                if (maybe_esc.is_there) fprintf(stream, "\\");
+                fprintf(stream, "%c", maybe_esc.is_there ? maybe_esc.value : raw);
+            }
+            fprintf(stream, "\"");
             break;
         case TYPE_DOUBLE:
             fprintf(stream, "%lf", v.as_double);
@@ -59,8 +82,6 @@ void fprintval(FILE *stream, const Value v) {
                     exhaustive_switch();
             }
             break;
-        default:
-            exhaustive_switch();
     }
 }
 
@@ -69,8 +90,15 @@ void printval(const Value v) {
 }
 
 void free_value(Value v) {
-    if (v.type == TYPE_BLOCK) {
-        free_block(v.as_block);
+    switch (v.type) {
+        case TYPE_BLOCK:
+            free_block(v.as_block);
+            break;
+        case TYPE_STRING:
+            free_str(v.as_string);
+            break;
+        default:
+            break;
     }
 }
 

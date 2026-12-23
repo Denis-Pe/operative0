@@ -29,4 +29,6 @@ void report_err(Error err);
 
 #define exhaustive_switch() panicf("Error: switch statement is inexhaustive in %s %d\n", __FILE__, __LINE__)
 
+#define impossible_path() panicf("Error: impossible_path reached in %s %d\n", __FILE__, __LINE__)
+
 #endif //OPERATIVE_ERROR_H

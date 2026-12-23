@@ -177,19 +177,13 @@ StringView strv_fromcstr(const char *cstr) {
         assert(c <= 127);
         len++;
     }
-    const StringView strv = (StringView){
-        .impl_ptr = (uint8_t *) cstr,
-        .impl_len = len
-    };
+    const StringView strv = (StringView) {.impl_ptr = (uint8_t *) cstr, .impl_len = len};
     return strv;
 }
 
 StringView strv_fromstr(const String *str) {
     assert(str != NULL);
-    return (StringView){
-        .impl_ptr = str->ptr,
-        .impl_len = str->len
-    };
+    return (StringView) {.impl_ptr = str->ptr, .impl_len = str->len};
 }
 
 StringVChain strvc_newempty(void) {
@@ -277,7 +271,7 @@ bool strv_contains(const StringView strv, const uint32_t character) {
 StringView strv_slice(const StringView strv, const size_t begin, const size_t length) {
     assert(strv.impl_ptr != NULL);
     assert(strv.impl_ptr + begin + length <= strv.impl_ptr + strv.impl_len);
-    return (StringView){.impl_ptr = strv.impl_ptr + begin, .impl_len = length};
+    return (StringView) {.impl_ptr = strv.impl_ptr + begin, .impl_len = length};
 }
 
 void fprintstrv(FILE *stream, const StringView strv) {
@@ -288,6 +282,83 @@ void fprintstrv(FILE *stream, const StringView strv) {
 
 void fprintstrvc(FILE *stream, const StringVChain strvc) {
     for (size_t i = 0; i < MAX_STRCHAIN_SIZE; i++)
-        if (strvc.parts[i].impl_ptr)
-            fprintstrv(stream, strvc.parts[i]);
+        if (strvc.parts[i].impl_ptr) fprintstrv(stream, strvc.parts[i]);
+}
+
+OptCodepoint escape_value(const uint32_t escape) {
+    uint32_t newc;
+    switch (escape) {
+        case '0':
+            newc = 0;
+            break;
+        case 'a':
+            newc = 7;
+            break;
+        case 'b':
+            newc = 8;
+            break;
+        case 't':
+            newc = 9;
+            break;
+        case 'n':
+            newc = 10;
+            break;
+        case 'v':
+            newc = 11;
+            break;
+        case 'f':
+            newc = 12;
+            break;
+        case 'r':
+            newc = 13;
+            break;
+        case '"':
+            newc = 34;
+            break;
+        case '\\':
+            newc = 92;
+            break;
+        default:
+            return (OptCodepoint) {false};
+    }
+    return (OptCodepoint) {true, newc};
+}
+
+OptCodepoint value_escape(const uint32_t value) {
+    uint32_t newc;
+    switch (value) {
+        case 0:
+            newc = '0';
+            break;
+        case 7:
+            newc = 'a';
+            break;
+        case 8:
+            newc = 'b';
+            break;
+        case 9:
+            newc = 't';
+            break;
+        case 10:
+            newc = 'n';
+            break;
+        case 11:
+            newc = 'v';
+            break;
+        case 12:
+            newc = 'f';
+            break;
+        case 13:
+            newc = 'r';
+            break;
+        case 34:
+            newc = '"';
+            break;
+        case 92:
+            newc = '\\';
+            break;
+        default:
+            return (OptCodepoint) {false};
+    }
+    return (OptCodepoint) {true, newc};
 }

@@ -25,6 +25,11 @@ typedef struct {
     StringView parts[MAX_STRCHAIN_SIZE];
 } StringVChain;
 
+typedef struct {
+    bool is_there;
+    uint32_t value;
+} OptCodepoint;
+
 String *alloc_str_cap(size_t cap);
 
 String *alloc_str(void);
@@ -86,5 +91,8 @@ void fprintstrv(FILE *stream, StringView strv);
 void fprintstrvc(FILE *stream, StringVChain strvc);
 
 void free_str(String *s);
+
+OptCodepoint escape_value(uint32_t escape);
+OptCodepoint value_escape(uint32_t value);
 
 #endif //OPERATIVE_STRING_H

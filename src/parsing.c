@@ -298,6 +298,45 @@ overflow:
                      .message = chain}};
 }
 
+ValueResult parse_string(const Token token, const StringView source) {
+    String *acc = alloc_str();
+    bool quoted = false;
+    StringView raw = token.as_string;
+    StringVChain chain = strvc_newempty();
+    ValueResult vr;
+
+    for (size_t i = 0; i < strv_len(raw); i++) {
+        const uint32_t c = strv_char_at(raw, i);
+
+        if (quoted) {
+            const OptCodepoint onewc = escape_value(c);
+            if (onewc.is_there) {
+                str_push(&acc, onewc.value);
+                quoted = false;
+            } else {
+                vr.isok = false;
+                strvc_push(&chain, strv_fromcstr("Unrecognized escaped character: "));
+                strvc_push(&chain, strv_slice(raw, i, 1));
+                vr.err =
+                    (Error) {.location = (ErrorLocation) {.source = source, .src_idx = token.span.idx + 1 + i, .len = 1},
+                             .message = chain};
+                free_str(acc);
+                return vr;
+            }
+        } else {
+            if (c == '\\') {
+                quoted = true;
+            } else {
+                str_push(&acc, c);
+            }
+        }
+    }
+
+    vr.isok = true;
+    vr.res = (Value) {.type = TYPE_STRING, .as_string = acc};
+    return vr;
+}
+
 void fix_block_span(SpanScratch *ss, const size_t endi) {
     for (size_t i = ss->len - 1; i != SIZE_MAX; i--) {
         if (ss->ptr[i].len == 0) {
@@ -375,11 +414,16 @@ BlockResult parse_tokens(const TokensSlice tokens, const StringView source) {
                     sizes_push(&sizes, &depth);
                 }
                 break;
+            case TOKEN_STRING:
+                vr = parse_string(tok, source);
+                goto parse_result;
             case TOKEN_NUMBER:
                 vr = parse_number(tok, source);
+            parse_result:
                 if (!vr.isok) {
                     free_vscratch(vs);
                     free_sscratch(ss);
+                    free(sizes.ptr);
                     return (BlockResult) {.isok = false, .err = vr.err};
                 }
                 val = vr.res;
