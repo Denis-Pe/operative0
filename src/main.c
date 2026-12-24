@@ -37,9 +37,6 @@ EvalResult eval_form(const Value form, const FrameStack fstack, Frame *frame) {
     LookupResult lr;
 
     switch (form.type) {
-        case TYPE_LITWORD:
-            result = form;
-            break;
         case TYPE_WORD:
             lr = lookup(fstack, frame, form.as_word);
             if (lr.is_bound) {
@@ -52,15 +49,16 @@ EvalResult eval_form(const Value form, const FrameStack fstack, Frame *frame) {
                 return (EvalResult) {.type = EVAL_ERR, .as_err = (Error) {.location = {0}, .message = chain}};
             }
             break;
+        case TYPE_BLOCK:
+            result = frozen(form);
+            break;
         case TYPE_STRING: // self-evaluating forms
+        case TYPE_LITWORD:
         case TYPE_DOUBLE:
         case TYPE_INT:
         case TYPE_NIL:
         case TYPE_OP:
             result = form;
-            break;
-        case TYPE_BLOCK:
-            result = frozen(form);
             break;
     }
 
