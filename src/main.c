@@ -22,23 +22,19 @@ typedef struct {
     };
 } EvalResult;
 
-Value identity(Call curr) {
-    return curr.args.values[0];
-}
-
 Value frozen(const Value form) {
     return form;
 }
 
-EvalResult eval_ast(Block, ScopeBindings root_bindings, bool free_root_bindings);
+EvalResult eval_ast(Block, ScopeBindings *root_bindings);
 
-EvalResult eval_form(const Value form, const FrameStack fstack, Frame *frame) {
+EvalResult eval_form(const Value form, const Runtime rt) {
     Value result;
     LookupResult lr;
 
     switch (form.type) {
         case TYPE_WORD:
-            lr = lookup(fstack, frame, form.as_word);
+            lr = lookup(*rt.fstack, rt.factive, form.as_word);
             if (lr.is_bound) {
                 result = lr.value;
             } else {
@@ -65,7 +61,7 @@ EvalResult eval_form(const Value form, const FrameStack fstack, Frame *frame) {
     return (EvalResult) {.type = EVAL_VAL, .as_val = result};
 }
 
-EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool free_root_bindings) {
+EvalResult eval_ast(const Block root, ScopeBindings *root_bindings) {
     EvalResult result;
     Value value = (Value) {.type = TYPE_NIL};
     FrameStack fstack = alloc_fstack();
@@ -76,6 +72,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
                                 .parent_idx = (OptSize) {false},
                                 .walk_idx = 0};
     Frame new_frame;
+    ScopeBindings *new_bindings;
     Operative op;
     fstack_push(&fstack, &root_frame);
     Frame *f = fstack_peek(&fstack);
@@ -83,6 +80,7 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
     while (f) {
         CallStack *cstack = &f->cstack;
         Call *c = cstack_peek(cstack);
+        Runtime rt = {&fstack, f};
 
         Block tree = f->op.as_function; // builtins executed instantly below
         size_t i = f->walk_idx++;
@@ -94,7 +92,10 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
                 fprintval(stderr, (Value) {TYPE_BLOCK, .as_block = tree});
                 panicf("");
             }
-            if (free_root_bindings || fstack.len > 1) free(f->bindings.ptr);
+            if (fstack.len > 1) {
+                free(f->bindings->ptr);
+                free(f->bindings);
+            }
             free(cstack->ptr);
             fstack_pop(&fstack);
             f = fstack_peek(&fstack);
@@ -105,9 +106,10 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
             }
             continue;
         }
-        result = eval_form(tree.values[i], fstack, f);
+
+        result = eval_form(tree.values[i], rt);
         if (result.type == EVAL_ERR) {
-            free_runtime(fstack, free_root_bindings);
+            free_runtime(fstack);
             return result;
         }
         value = result.as_val;
@@ -134,15 +136,18 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
             op = c->op;
             switch (op.type) {
                 case OP_BUILTIN:
-                    value = op.as_builtin(*c);
+                    value = op.as_builtin(rt, *c);
                     free_block_shallow(c->args);
                     cstack_pop(cstack);
                     c = cstack_peek(cstack);
                     if (c) c->args.values[c->args_taken++] = value;
                     break;
                 case OP_FUNCTION:
+                    new_bindings = malloc(sizeof(ScopeBindings));
+                    if (new_bindings == NULL) panic_errno();
+                    *new_bindings = alloc_bindings();
                     new_frame =
-                        (Frame) {.bindings = alloc_bindings(),
+                        (Frame) {.bindings = new_bindings,
                                  .op = op,
                                  .parent_idx = (OptSize) {true, 0},
                                  /* TODO the parent would be set at the point of its definition, i.e. in the builtin
@@ -170,15 +175,31 @@ EvalResult eval_ast(const Block root, ScopeBindings root_bindings, const bool fr
     return result;
 }
 
-void def(ScopeBindings *bindings, const char *name, const size_t args, const BuiltInOp op) {
+Value identity(Runtime rt, Call curr) {
+    (void) rt;
+    return curr.args.values[0];
+}
+
+Value def(Runtime rt, Call curr) {
+    Value *args = curr.args.values;
+    Value ret = {0};
+    if (args[0].type != TYPE_LITWORD) {
+        panicf("`def` called with no litword as the first argument\n");
+    }
+    bind(rt.factive->bindings, args[0].as_word, args[1]);
+    return ret;
+}
+
+void bi(ScopeBindings *bindings, const char *name, const size_t args, const BuiltInOp op) {
     bind(bindings, strv_fromcstr(name),
          (Value) {.type = TYPE_OP, .as_op = (Operative) {.type = OP_BUILTIN, .expected_args = args, .as_builtin = op}});
 }
 
 ScopeBindings default_builtins(void) {
-    ScopeBindings bindings = alloc_bindings();
-    def(&bindings, "identity", 1, identity);
-    return bindings;
+    ScopeBindings b = alloc_bindings();
+    bi(&b, "identity", 1, identity);
+    bi(&b, "def", 2, def);
+    return b;
 }
 
 int execute_file(const char *path) {
@@ -203,8 +224,8 @@ int execute_file(const char *path) {
         return EXIT_FAILURE;
     }
     const Block root = rootres.res;
-    const ScopeBindings builtins = default_builtins();
-    const EvalResult r = eval_ast(root, builtins, true);
+    ScopeBindings builtins = default_builtins();
+    const EvalResult r = eval_ast(root, &builtins);
     if (r.type == EVAL_ERR) {
         report_err(r.as_err);
         free_tokens(tokens);
@@ -218,6 +239,7 @@ int execute_file(const char *path) {
 
     free_tokens(tokens);
     free_block(root);
+    free(builtins.ptr);
     if (file_content) free_str(file_content);
 
     return EXIT_SUCCESS;
@@ -240,7 +262,7 @@ void free_repl(REntries entries) {
 }
 
 void repl(void) {
-    const ScopeBindings root_bindings = default_builtins();
+    ScopeBindings root_bindings = default_builtins();
     String *repl_input;
     REntries entries = alloc_rentries();
 
@@ -288,7 +310,7 @@ void repl(void) {
         const ReplEntry entry = (ReplEntry) {repl_input, root};
         rentries_push(&entries, &entry);
 
-        const EvalResult r = eval_ast(root, root_bindings, false);
+        const EvalResult r = eval_ast(root, &root_bindings);
         if (r.type == EVAL_ERR) {
             report_err(r.as_err);
             free_tokens(tokens);
@@ -301,6 +323,7 @@ void repl(void) {
         free_tokens(tokens);
 
         if (feof(stdin)) {
+            free(root_bindings.ptr);
             free_repl(entries);
             return;
         }

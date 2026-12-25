@@ -26,7 +26,7 @@ struct Call {
 DECLARE_SEQ(CallStack, cstack, Call)
 
 typedef struct Frame {
-    ScopeBindings bindings;
+    ScopeBindings *bindings;
     CallStack cstack;
     Operative op;
     OptSize parent_idx;
@@ -40,12 +40,19 @@ typedef struct {
     Value value;
 } LookupResult;
 
+typedef struct Runtime Runtime;
+
+struct Runtime {
+    FrameStack *fstack;
+    Frame *factive;
+};
+
 LookupResult lookup_bindings(ScopeBindings, Word key);
 
 LookupResult lookup(FrameStack, const Frame *startingfrom, Word key);
 
 void bind(ScopeBindings *, Word key, Value);
 
-void free_runtime(FrameStack, bool including_root_bindings);
+void free_runtime(FrameStack);
 
 #endif //OPERATIVE_ENV_H

@@ -24,9 +24,10 @@ Block alloc_block_clean(size_t size);
 
 void free_block(Block);
 
+struct Runtime;
 struct Call;
 
-typedef Value (*BuiltInOp)(struct Call curr);
+typedef Value (*BuiltInOp)(struct Runtime, struct Call curr);
 
 enum OpType {
     OP_BUILTIN,
