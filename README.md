@@ -2,32 +2,9 @@
 
 ## What
 
-Operative0 is a prototype for a language built around extensibility, inspired by Kernel and Rebol.
-
 Operative's goal is to explore the semantic reach of a language built around a minimal core.
 The core lacks features like garbage collection and polymorphic dispatch,
 aiming toward implementing these features in itself.
-
-## Progress
-
-These milestones represent the minimal acceptable state of Operative0
-
-- [x] parsing
-- [x] runtime environment foundations
-- [ ] builtin library
-    - [ ] function definition
-    - [ ] extensive arithmetic
-    - [ ] I/O
-    - [ ] granular control flow
-    - [ ] environment manipulation
-    - [ ] C access
-- [ ] TCO
-- [ ] file preface
-- [ ] full metacircularity
-    - [ ] preface dialecting
-    - [ ] GC
-    - [ ] polymorphism
-    - [ ] continuations (might become builtins instead)
 
 ## Compatibility
 
@@ -40,8 +17,7 @@ Requirements:
 - CMake 3.20 or higher
 - C11-capable compiler
 
-Otherwise, the standard CMake commands can be used. For example, in Debian:
-`cmake -B cmake-build-debug -DCMAKE_BUILD_TYPE=Debug && cmake --build cmake-build-debug`
+Otherwise, the standard CMake commands can be used. A `Makefile` with utility shortcuts is also available.
 
 ## A prototype?
 
